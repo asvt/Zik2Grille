@@ -1,7 +1,6 @@
 # 🎸 Zik2Grille
 
-Génère automatiquement des **grilles d'accords de guitare** (comme celle de
-*Meredith Brooks – Bitch*) à partir d'un morceau : fichier **MP3/WAV** ou lien
+Génère automatiquement des **grilles d'accords de guitare** à partir d'un morceau : fichier **MP3/WAV** ou lien
 **YouTube**.
 
 Sorties : **PDF** (grille mise en page comme l'exemple), **SVG** (éditable dans
