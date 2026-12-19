@@ -31,7 +31,7 @@ Inkscape), **TXT** et **JSON**. Chaque grille indique la **tonalité** (+ code
 ## Installation
 
 ```bash
-git clone https://github.com/<votre-compte>/Zik2Grille.git
+git clone https://github.com/asvt/Zik2Grille.git
 cd Zik2Grille
 python -m venv .venv
 .venv\Scripts\activate   # Windows   (ou: source .venv/bin/activate)
