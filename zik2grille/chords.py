@@ -70,7 +70,8 @@ def compute_chroma(y, sr, hop_length=2048):
     import librosa
     C = librosa.feature.chroma_cqt(y=y, sr=sr, hop_length=hop_length)
     from scipy.ndimage import median_filter
-    C = median_filter(C, size=(3, 3))
+    # lissage temporel uniquement : filtrer en fréquence détruirait les harmoniques
+    C = median_filter(C, size=(1, 3), mode="nearest")
     n = C / (np.linalg.norm(C, axis=0, keepdims=True) + 1e-9)
     return n
 

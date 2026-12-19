@@ -51,24 +51,27 @@ def synth_progression(sr=22050, bpm=100):
 def test_key_and_chords():
     y, sr = synth_progression()
     chroma = chords_mod.compute_chroma(y, sr)
-    k = key_mod.detect_key(chroma)
+    k = key_mod.detect_key(chroma)  # accepte vecteur 12 ou matrice 12 x temps
     assert k["mode"] == "major"
-    assert k["tonic"] in (0, 5)  # C ou G acceptable (profil K-S)
+    assert k["pitch_class"] == 0  # Do majeur sur C - G - Am - F
+    assert k["camelot"] == "8B"
 
-    beats = grid_mod.beat_track(y, sr)
-    events = chords_mod.viterbi_chords(chroma, beats["times"], qualities=("maj", "min7"))
-    names = [c[2] for c in events]
-    assert names[0] in ("C", "C7", "Cmaj7")
-    seq = " ".join(names[:16])
-    # on attend C et G et Am quelque part dans les 4 premières mesures
-    assert "C" in seq and "G" in seq and "Am" in seq
+    names, times = chords_mod.recognize_chords(y, sr, qualities=(" ", "m", "7"))
+    assert names[0] == "C"
+    # la boucle C - G - Am - F doit apparaître dans les premiers accords
+    assert names[:4] == ["C", "G", "Am", "F"]
 
 
 def test_grid_and_render():
+    import soundfile as sf
     y, sr = synth_progression()
-    res = pipeline.make_grid_from_audio(y, sr, title="Test",
-                                        tmpdir=tempfile.mkdtemp(prefix="zik2test_"))
+    tmpdir = tempfile.mkdtemp(prefix="zik2test_")
+    wav = os.path.join(tmpdir, "test_song.wav")
+    sf.write(wav, y, sr)
+    res = pipeline.make_grid(wav, title="Test", out_dir=tmpdir,
+                             bpm=100, formats=("txt", "json"))
     assert len(res["bars"]) >= 4
     assert all(os.path.exists(p) for p in res["files"].values())
     txt = open(res["files"]["txt"], encoding="utf-8").read()
-    assert "C" in txt
+    assert "C" in txt and "Test" in txt
+    assert res["key"]["pitch_class"] == 0

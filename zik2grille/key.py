@@ -19,8 +19,11 @@ def _norm(v):
 
 
 def detect_key(chroma_mean: np.ndarray) -> dict:
-    """chroma_mean: vecteur 12 (moyenne du chromagramme). Retourne dict avec
-    pitch_class, mode, name, camelot, score."""
+    """chroma_mean: vecteur 12 (moyenne du chromagramme) ou matrice 12 x temps.
+    Retourne dict avec pitch_class, mode, name, camelot, score."""
+    chroma_mean = np.asarray(chroma_mean, dtype=float)
+    if chroma_mean.ndim == 2:
+        chroma_mean = chroma_mean.mean(axis=1)
     best = None
     for pc in range(12):
         for mode, profile in (("major", KK_MAJOR), ("minor", KK_MINOR)):
