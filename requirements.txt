@@ -1,0 +1,9 @@
+numpy>=1.24
+scipy>=1.10
+librosa>=0.10
+soundfile>=0.12
+reportlab>=4.0
+yt-dlp>=2024.4.9
+
+# Optionnel (recommandé) : séparation des stems pour de meilleurs résultats
+# pip install demucs   (ou exporter un stem instrumental depuis UVR et le passer via --stem)

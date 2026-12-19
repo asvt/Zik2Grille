@@ -1,0 +1,104 @@
+"""Orchestration complet : fichier/URL -> grille PDF/SVG/texte."""
+import json
+import os
+import tempfile
+
+import numpy as np
+
+
+def make_grid(source, *, beats_per_bar=4, transpose=0, separate=False,
+              stem_file=None, qualities=(" ", "m", "7"), out_dir=None,
+              title=None, formats=("pdf", "svg", "txt"), bpm=None):
+    """Retourne un dict avec : title, key, bpm, bars (dataclasses), fichiers écrits."""
+    import librosa
+    from .audio import resolve_input, load_audio
+    from . import sep, key as keymod, chords as chordsmod, grid
+
+    path = resolve_input(source)
+    y, sr = load_audio(path)
+
+    # --- stem instrumental (optionnel) ---
+    analysis_audio = y
+    if stem_file:
+        analysis_audio, sr = load_audio(stem_file, sr=sr)
+    elif separate:
+        analysis_audio, sr = sep.separate_no_vocals(y, sr)
+
+    # --- tempo / beats ---
+    tempo, beat_frames = librosa.beat.beat_track(y=analysis_audio, sr=sr)
+    bpm_est = float(np.atleast_1d(tempo)[0])
+    beat_times = librosa.frames_to_time(beat_frames, sr=sr)
+    if bpm is not None:
+        bpm = float(bpm)
+        # si le beat tracker a mal tourné, on reconstruit une grille au BPM donné
+        if len(beat_times) < 2 or abs(bpm_est - bpm) > 0.15 * bpm:
+            n_beats = int(np.ceil(len(analysis_audio) / sr * bpm / 60.0)) + 1
+            beat_times = np.arange(n_beats) * 60.0 / bpm
+    else:
+        bpm = bpm_est
+
+    # --- accords ---
+    chords, times = chordsmod.recognize_chords(analysis_audio, sr, qualities)
+    rms = librosa.feature.rms(y=analysis_audio, hop_length=2048)[0]
+    rms_times = librosa.frames_to_time(np.arange(len(rms)), sr=sr, hop_length=2048)
+
+    # --- tonalité (sur l\'instrumental si séparation) ---
+    chroma = chordsmod.compute_chroma(analysis_audio, sr)
+    key_info = keymod.detect_key(chroma.mean(axis=1))
+    if transpose:
+        from .theory import NOTE_NAMES_SHARP
+        key_info = _transpose_key(key_info, transpose)
+
+    # --- mesures + répétitions ---
+    bars = grid.build_bars(chords, times, beat_times,
+                           beats_per_bar=beats_per_bar, energy=rms,
+                           energy_times=rms_times)
+
+    # --- titre ---
+    if title is None:
+        title = os.path.splitext(os.path.basename(path))[0].replace("_", " ").strip()
+
+    out_dir = out_dir or tempfile.mkdtemp(prefix="zik2grille_out_")
+    os.makedirs(out_dir, exist_ok=True)
+    base = os.path.join(out_dir, _slug(title))
+    written = {}
+    if "txt" in formats:
+        p = base + ".txt"
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(f"{title}\n{key_info['name']} ({key_info['camelot']}) — {bpm:.0f} BPM\n\n")
+            f.write(grid.bars_to_text(bars))
+        written["txt"] = p
+    if "svg" in formats:
+        p = base + ".svg"
+        grid.render_svg(bars, title, key_info, bpm, p)
+        written["svg"] = p
+    if "pdf" in formats:
+        p = base + ".pdf"
+        grid.render_pdf(bars, title, key_info, bpm, p)
+        written["pdf"] = p
+
+    # JSON (pour re-render / retouche)
+    p = base + ".json"
+    with open(p, "w", encoding="utf-8") as f:
+        json.dump({
+            "title": title, "key": key_info, "bpm": bpm,
+            "bars": [{"chords": b.chords, "repeats": b.repeats, "number": b.number} for b in bars],
+        }, f, ensure_ascii=False, indent=2)
+    written["json"] = p
+
+    return {"title": title, "key": key_info, "bpm": bpm, "bars": bars, "files": written}
+
+
+def _transpose_key(key_info, steps):
+    from .theory import NOTE_NAMES_SHARP, camelot
+    pc = (key_info["pitch_class"] + steps) % 12
+    mode = key_info["mode"]
+    t = NOTE_NAMES_SHARP[pc]
+    return {"pitch_class": pc, "mode": mode, "score": key_info["score"],
+            "name": f"{t} {'majeur' if mode == 'major' else 'mineur'}",
+            "camelot": camelot(pc, mode)}
+
+
+def _slug(s):
+    keep = "-".join(ch for ch in s.lower() if ch.isalnum() or ch in "-_")
+    return keep or "grille"
