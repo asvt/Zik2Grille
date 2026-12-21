@@ -18,6 +18,9 @@ def main(argv=None):
     p.add_argument("--qualities", default="maj,min",
                    help="Qualités d'accords: maj,min7,maj7,sus4 (séparées par des virgules)")
     p.add_argument("--formats", default="pdf,svg,txt", help="Formats de sortie: pdf,svg,txt")
+    p.add_argument("--key", default=None,
+                   help="Force la tonalité (ex: Bm, F#, Db). Évite les erreurs de détection.")
+    p.add_argument("--bpm", type=float, default=None, help="Force le tempo si la détection se trompe")
     args = p.parse_args(argv)
 
     qmap = {"maj": " ", "min": "m", "min7": "7", "maj7": "maj7", "sus4": "sus4"}
@@ -28,15 +31,23 @@ def main(argv=None):
         return 2
 
     from .pipeline import make_grid
-    res = make_grid(args.source, beats_per_bar=args.beats_per_bar,
-                    transpose=args.transpose, separate=args.separate,
-                    stem_file=args.stem, qualities=qualities,
-                    out_dir=args.out_dir, title=args.title,
-                    formats=tuple(args.formats.split(",")))
+    kwargs = dict(beats_per_bar=args.beats_per_bar,
+                  transpose=args.transpose, separate=args.separate,
+                  stem_file=args.stem, qualities=qualities,
+                  out_dir=args.out_dir, title=args.title,
+                  formats=tuple(args.formats.split(",")),
+                  bpm=args.bpm)
+    if args.key:
+        kwargs["key_override"] = args.key
+    try:
+        res = make_grid(args.source, **kwargs)
+    except ValueError as exc:
+        print(exc, file=sys.stderr)
+        return 2
 
     print(f"\n=== {res['title']} ===")
     print(f"Tonalité : {res['key']['name']} ({res['key']['camelot']} Camelot) — {res['bpm']:.0f} BPM\n")
-    from .grid import bars_to_text
+    from .layout import bars_to_text
     print(bars_to_text(res["bars"]))
     print("\nFichiers générés :")
     for k, v in res["files"].items():

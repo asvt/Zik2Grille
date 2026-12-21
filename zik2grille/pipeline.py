@@ -8,11 +8,19 @@ import numpy as np
 
 def make_grid(source, *, beats_per_bar=4, transpose=0, separate=False,
               stem_file=None, qualities=(" ", "m", "7"), out_dir=None,
-              title=None, formats=("pdf", "svg", "txt"), bpm=None):
+              title=None, formats=("pdf", "svg", "txt"), bpm=None,
+              key_override=None):
     """Retourne un dict avec : title, key, bpm, bars (dataclasses), fichiers écrits."""
-    import librosa
+    try:
+        import librosa
+    except ImportError as exc:  # pragma: no cover
+        raise SystemExit(
+            "La librairie 'librosa' est requise. Installez-la avec :\n"
+            "    pip install -r requirements.txt\n"
+            "Si vous utilisez un Python portable, verifiez que c'est bien lui qui\n"
+            "lance la commande :  python -c \"import librosa; print(librosa.__version__)\"")
     from .audio import resolve_input, load_audio
-    from . import sep, key as keymod, chords as chordsmod, grid
+    from . import sep, key as keymod, recog as chordsmod, layout as grid
 
     path = resolve_input(source)
     y, sr = load_audio(path)
@@ -45,6 +53,9 @@ def make_grid(source, *, beats_per_bar=4, transpose=0, separate=False,
     # --- tonalité (sur l\'instrumental si séparation) ---
     chroma = chordsmod.compute_chroma(analysis_audio, sr)
     key_info = keymod.detect_key(chroma.mean(axis=1))
+    if key_override:
+        from .theory import parse_key
+        key_info = parse_key(key_override)
     if transpose:
         from .theory import NOTE_NAMES_SHARP
         key_info = _transpose_key(key_info, transpose)
