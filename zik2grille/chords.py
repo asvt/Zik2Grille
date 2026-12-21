@@ -77,10 +77,13 @@ def compute_chroma(y, sr, hop_length=2048):
 
 
 def recognize_chords(y, sr, qualities=(" ", "m", "7"), hop_length=2048,
-                     self_bonus=0.35, change_penalty=0.15, root_penalty=0.10):
+                     self_bonus=0.35, change_penalty=0.15, root_penalty=0.10,
+                     key=None):
     """Retourne (accords, temps) : liste de noms + timestamp de début de chaque accord."""
     import librosa
     chroma, metas, _ = chord_templates(qualities)
+    if key is not None:
+        chroma, metas, _ = restrict_to_key_templates(metas, key)
     C = compute_chroma(y, sr, hop_length)
     T, N = C.shape[1], chroma.shape[0]
     times = librosa.frames_to_time(np.arange(T), sr=sr, hop_length=hop_length)
@@ -145,3 +148,34 @@ def recognize_chords(y, sr, qualities=(" ", "m", "7"), hop_length=2048,
         out_times.append(t0 if prev_end is None else t0)
         prev_end = t1
     return out_names, out_times
+
+
+def restrict_to_key_templates(metas, key_info, min_fit=0.65):
+    """Ne garde que les templates d'accords plausibles dans la tonalite
+    (diatoniques, accords 'prets', quality echangee). Evite les fantomes
+    type C majeur dans un morceau en La majeur.
+    metas : liste de dicts {'name': str} (ou de noms) tels que rendus par
+    chord_templates."""
+    from .key import chord_fit
+
+    keep = [m for m in metas if chord_fit(key_info, [_name(m)]) >= min_fit]
+    return keep or metas
+
+
+_NOTE_PC = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
+
+
+def _name(meta):
+    """metas de chord_templates = (root_pc, qualite) -> 'F#m', 'C', ..."""
+    pc, qual = meta[0], str(meta[1])
+    if isinstance(pc, str):
+        return pc
+    base = {0: "C", 2: "D", 4: "E", 5: "F", 7: "G", 9: "A", 10: "B",
+            1: "C#", 3: "D#", 6: "F#", 8: "G#", 11: "A#"}.get(int(pc) % 12, "C")
+    if qual in ("maj", "", "M"):
+        return base
+    if qual in ("min", "m"):
+        return base + "m"
+    if qual in ("dim", "o"):
+        return base + "dim"
+    return base + ("7" if "7" in qual else "")

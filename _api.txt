@@ -1,0 +1,42 @@
+== zik2grille\audio.py
+ def resolve_input(source,cache_dir)
+ def load_audio(path,sr)
+ def ffmpeg_available()
+== zik2grille\chords.py
+ def build_chord_names(qualities)
+ def chord_templates(qualities)
+ def compute_chroma(y,sr,hop_length)
+ def recognize_chords(y,sr,qualities,hop_length,self_bonus,change_penalty,root_penalty)
+== zik2grille\cli.py
+ def main(argv)
+== zik2grille\grid.py
+ class Bar
+ def trim_silence(bars,times,energy,threshold_ratio)
+ def trim_silence2(bars,bar_len,t0,energy,times,threshold_ratio)
+ def build_bars(chords,times,beat_times,beats_per_bar,energy,energy_times,min_chord_frac)
+ def bars_to_text(bars)
+ def render_pdf(bars,title,key_info,bpm,out_path,cols)
+ def render_svg(bars,title,key_info,bpm,out_path,cols,box_w,box_h,gap)
+ def bar_rms(bar_index_time_start)
+ def median_energy(start,end)
+ def med(i)
+== zik2grille\key.py
+ def detect_key(chroma_mean)
+== zik2grille\pipeline.py
+ def make_grid(source)
+== zik2grille\sep.py
+ def demucs_available()
+ def separate_no_vocals(y,sr,workdir)
+== zik2grille\theory.py
+ def tonic_spelling(pitch_class,mode)
+ def key_name(pitch_class,mode)
+ def camelot(pitch_class,mode)
+== zik2grille\webui.py
+ def run_job(job_id,source,opts)
+ class Handler
+ def run(port)
+ def log_message(self)
+ def do_GET(self)
+ def do_POST(self)
+== zik2grille\__init__.py
+== zik2grille\__main__.py

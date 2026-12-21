@@ -9,7 +9,7 @@ import numpy as np
 def make_grid(source, *, beats_per_bar=4, transpose=0, separate=False,
               stem_file=None, qualities=(" ", "m", "7"), out_dir=None,
               title=None, formats=("pdf", "svg", "txt"), bpm=None,
-              key_override=None):
+              key_override=None, two_pass=True):
     """Retourne un dict avec : title, key, bpm, bars (dataclasses), fichiers écrits."""
     try:
         import librosa
@@ -47,15 +47,24 @@ def make_grid(source, *, beats_per_bar=4, transpose=0, separate=False,
 
     # --- accords ---
     chords, times = chordsmod.recognize_chords(analysis_audio, sr, qualities)
+    # (passe 1 : vocabulaire libre, sert surtout a inferer la tonalite)
     rms = librosa.feature.rms(y=analysis_audio, hop_length=2048)[0]
     rms_times = librosa.frames_to_time(np.arange(len(rms)), sr=sr, hop_length=2048)
 
     # --- tonalité (sur l\'instrumental si séparation) ---
     chroma = chordsmod.compute_chroma(analysis_audio, sr)
-    key_info = keymod.detect_key(chroma.mean(axis=1))
+    # UNE seule source de verite pour la tonalite, partagee entre le titre et
+    # le vocabulaire d'accords (avant : deux detecteurs differents, d'ou des
+    # grilles en « A majeur » affichees sous un titre « C majeur »).
     if key_override:
         from .theory import parse_key
         key_info = parse_key(key_override)
+    else:
+        key_info = keymod.select_key(chroma.mean(axis=1), chords, times,
+                                     first_chord=_first_real_chord(chords))
+        if two_pass:
+            chords, times = chordsmod.recognize_chords(
+                analysis_audio, sr, qualities, key=key_info)
     if transpose:
         from .theory import NOTE_NAMES_SHARP
         key_info = _transpose_key(key_info, transpose)
