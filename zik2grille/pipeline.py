@@ -60,8 +60,10 @@ def make_grid(source, *, beats_per_bar=4, transpose=0, separate=False,
         from .theory import parse_key
         key_info = parse_key(key_override)
     else:
-        key_info = keymod.select_key(chroma.mean(axis=1), chords, times,
-                                     first_chord=_first_real_chord(chords))
+        key_info = keymod.select_key(chroma.mean(axis=1), chords,
+                                     _durations(chords, times),
+                                     first_chord=(_first_real_chord(chords, times)
+                                                  or "__auto__"))
         if two_pass:
             chords, times = chordsmod.recognize_chords(
                 analysis_audio, sr, qualities, key=key_info)
@@ -107,6 +109,37 @@ def make_grid(source, *, beats_per_bar=4, transpose=0, separate=False,
     written["json"] = p
 
     return {"title": title, "key": key_info, "bpm": bpm, "bars": bars, "files": written}
+
+
+def _first_real_chord(chords, times=None, min_t=1.0):
+    """Premier accord 'reel' : on ignore la foulée/le silence d'intro.
+
+    Le premier accord detecte pendant la premiere seconde est presque
+    toujours un artefact (silence, roulement de batterie, note tenue) ;
+    l'utiliser comme tonique ferait basculer la tonalité.
+    """
+    if not chords:
+        return None
+    if times is not None and len(times) == len(chords):
+        for ch, t in zip(chords, times):
+            if t >= min_t:
+                return ch
+    return chords[0]
+
+
+def _durations(chords, times, cap=8.0):
+    """Duree de chaque accord (bornée) : sert de poids dans select_key.
+
+    NE PAS passer `times` lui-meme : ce sont des horodatages absolus,
+    et les derniers accords du morceau peseraient 200x plus que les
+    premiers -> tonalité faussee vers la fin du morceau.
+    """
+    if not chords or times is None or len(times) != len(chords) or len(chords) < 2:
+        return None
+    import numpy as _np
+    ends = list(times[1:]) + [float(times[-1]) + 1.0]
+    d = [min(max(e - t, 0.1), cap) for t, e in zip(times, ends)]
+    return _np.asarray(d, dtype=float)
 
 
 def _transpose_key(key_info, steps):
