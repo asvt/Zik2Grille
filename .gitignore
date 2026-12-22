@@ -10,3 +10,6 @@ outputs/
 dist/
 build/
 *.egg-info/
+
+smoke_out/
+smoke_test/

@@ -224,17 +224,18 @@ def analyse(path, beats_per_bar=4, key=None, mode=None, title="", offset=0.0,
         maj, nbest = int(vals[0]), int(cnts[0])
         c = nbest / len(chunk)
         alt = int(vals[1]) if len(vals) > 1 else maj
-        top = np.argsort(-scores[i * beats_per_bar:(i + 1) * beats_per_bar].mean(0))
+        prof = scores[i * beats_per_bar:(i + 1) * beats_per_bar].mean(0)
+        top = [int(t) for t in np.argsort(-prof)[:3]]
         bars.append(Bar(index=i, start=float(beats[i * beats_per_bar] / sr), chord=names[maj],
                         confidence=float(c),
-                        candidates=[[names[int(t)], round(float(scores[i * beats_per_bar:(i + 1) * beats_per_bar].mean(0)[int(t)] + 1, 3)) for t in top[:3]]]))
+                        candidates=[[names[t], round(float(prof[t]) + 1.0, 3)] for t in top]))
         conf.append(c)
 
     # si la confiance est faible, on reporte l'accord precedent (les grilles ne
     # valent que si l'harmonie est stable sur la mesure)
     for i in range(1, len(bars)):
-        if conf[i] < 0.5 and bars[i].chord == bars[i - 1].chord is False and conf[i - 1] > conf[i]:
-            pass
+        if conf[i] < 0.5 and bars[i].chord != bars[i - 1].chord and conf[i - 1] > conf[i]:
+            bars[i].chord = bars[i - 1].chord
     return Analysis(title=title, bpm=bpm, key=f"{PC[kpc]} {kmode}",
                     beats_per_bar=beats_per_bar, bars=bars,
                     sections=_sections(bars)), kpc, kmode

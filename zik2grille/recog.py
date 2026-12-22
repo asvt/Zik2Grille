@@ -139,7 +139,8 @@ def _name(root, qual):
 
 def recognize_chords(y, sr, qualities=(" ", "m", "7"), *, key=None,
                      hop_length=1024, trans_penalty=4.0, prior=0.5,
-                     window_sec=0.35, return_scores=False, ref_chroma=None):
+                     window_sec=0.35, return_scores=False, ref_chroma=None,
+                     extra_chords=()):
     """Retourne (noms_accords, temps) un par frame analysee.
 
     qualities est conserve pour compatibilite CLI (filtre final optionnel).
@@ -155,6 +156,18 @@ def recognize_chords(y, sr, qualities=(" ", "m", "7"), *, key=None,
     vocab = _diatonic_dict(key["pitch_class"], key["mode"])
     if not vocab:
         vocab = {_name(r, ""): _normalize(np.eye(12)[r]) for r in range(12)}
+    # Accords deja bien vus en passe 1 : on les garde dans le vocabulaire meme
+    # s'ils sont extra-diatoniques (ex. le B de Creep). Sinon la passe 2 les
+    # « corrige » en accord voisin et la grille change d'un essai a l'autre.
+    for name in extra_chords:
+        root, qual = _split(name)
+        if qual not in TEMPLATES:
+            continue
+        v = np.zeros(12)
+        for iv in TEMPLATES[qual][:-1]:
+            v[(root + iv) % 12] = 1.0
+        vocab.setdefault(_name(root, qual), _normalize(v))
+
     names = list(vocab)
     T = np.stack([vocab[n] for n in names])          # (n_chords, 12)
 
